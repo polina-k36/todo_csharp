@@ -1,15 +1,81 @@
+using DotNetEnv;
+using System.Text.Json.Serialization;
+using Todo.Api.Services.Jwt;
+using Todo.Api.Services.Tasks;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+using Todo.Api.Services.CurrentUser;
+using Todo.Api.Repository.User;
+using Todo.Api.Services.Auth;
+
+Env.Load();
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 
 builder.Services.AddControllers();
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+
+builder.Services.AddHttpContextAccessor();
+
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+
+builder.Services.AddScoped<IJwtService, JwtService>();
+
+var secretKey = builder.Configuration["JWT_SECRET_KEY"]
+    ?? throw new InvalidOperationException("JWT SecretKey is missing");
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+var connectionString = Environment.GetEnvironmentVariable("DB_CONNECTION_STRING")
+    ?? throw new InvalidOperationException("Connection string missing");
+
+builder.Services.AddScoped<ITasksService, TasksService>(sp =>
+{
+    var currentUser = sp.GetRequiredService<ICurrentUserService>();
+
+    return new TasksService(connectionString, currentUser);
+});
+
+builder.Services.AddScoped<IUserRepository, UserRepository>(sp => new UserRepository(connectionString));
+
+builder.Services.AddScoped<IAuthService, AuthService>();
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options => {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = builder.Configuration["JWT_ISSUER"],
+
+            ValidateAudience = true,
+            ValidAudience = builder.Configuration["JWT_AUDIENCE"],
+
+            ValidateLifetime = true,
+
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
+
+            ClockSkew = TimeSpan.Zero
+
+        };
+    });
+
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter()
+        );
+    });
+
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -17,6 +83,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseAuthentication();
 
 app.UseAuthorization();
 
