@@ -11,10 +11,31 @@ using Todo.Api.Services.Auth;
 
 Env.Load();
 
+var secretKey = Environment.GetEnvironmentVariable("JWT_SECRET_KEY")
+    ?? throw new InvalidOperationException("JWT SecretKey is missing");
+
+var issuer = Environment.GetEnvironmentVariable("JWT_ISSUER")
+    ?? throw new InvalidOperationException("JWT Issuer is missing");
+
+var audience = Environment.GetEnvironmentVariable("JWT_AUDIENCE")
+    ?? throw new InvalidOperationException("JWT Audience is missing");
+
+var connectionString = Environment.GetEnvironmentVariable("DB_CONNECTION_STRING")
+    ?? throw new InvalidOperationException("Connection string missing");
+
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter()
+        );
+    });
 
-builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
 
 builder.Services.AddHttpContextAccessor();
 
@@ -22,14 +43,6 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 
 builder.Services.AddScoped<IJwtService, JwtService>();
 
-var secretKey = builder.Configuration["JWT_SECRET_KEY"]
-    ?? throw new InvalidOperationException("JWT SecretKey is missing");
-
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-
-var connectionString = Environment.GetEnvironmentVariable("DB_CONNECTION_STRING")
-    ?? throw new InvalidOperationException("Connection string missing");
 
 builder.Services.AddScoped<ITasksService, TasksService>(sp =>
 {
@@ -49,10 +62,10 @@ builder.Services
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
-            ValidIssuer = builder.Configuration["JWT_ISSUER"],
+            ValidIssuer = issuer,
 
             ValidateAudience = true,
-            ValidAudience = builder.Configuration["JWT_AUDIENCE"],
+            ValidAudience = audience,
 
             ValidateLifetime = true,
 
@@ -64,14 +77,7 @@ builder.Services
         };
     });
 
-builder.Services
-    .AddControllers()
-    .AddJsonOptions(options =>
-    {
-        options.JsonSerializerOptions.Converters.Add(
-            new JsonStringEnumConverter()
-        );
-    });
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 

@@ -21,7 +21,6 @@ namespace Todo.Api.Services.Tasks
         {
             int userId = _currentUser.UserId;
             var tasks = new List<Entities.Task>();
-            Console.WriteLine(userId);
 
             const string sql = """
                         select
