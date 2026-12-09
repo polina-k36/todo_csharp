@@ -1,0 +1,8 @@
+@Todo.Api_HostAddress = http://localhost:5286
+@accessToken = paste-access-token-here
+
+GET {{Todo.Api_HostAddress}}/api/tasks
+Authorization: Bearer {{accessToken}}
+Accept: application/json
+
+###
